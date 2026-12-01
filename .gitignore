@@ -24,3 +24,6 @@ __pycache__/
 
 # Third-party binary (NirSoft SoundVolumeView), downloaded locally
 tools/
+
+# State helper log
+scripts/state-helper/state-helper.log

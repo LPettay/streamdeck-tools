@@ -82,6 +82,28 @@ The remaining `atem-*.js` files (`dump`, `info`, `sniff`, `firmware`, `brightnes
 - Debug: `python scripts/audio-follow.py --dry-run --once` prints the commands it would run. `--revert` sends routed apps back to the default device.
 - Reverting sets apps to the current default device explicitly (SoundVolumeView documents no "clear override"), so an app stays pinned if you later change the Windows default.
 
+### State helper (`scripts/state-helper/`)
+A terminal poll starts `cmd.exe` or `powershell.exe` every time it runs: about ten program starts a second for the twelve polling buttons, with nobody pressing anything. The state helper is one small Node program that answers the same polls over HTTP on this PC, so the plugin's **request** poll (an in-process fetch) can be used and a poll starts nothing.
+
+- Listens on `127.0.0.1:840` only. No packages; Windows Node is enough.
+- Each answer is what the old poll command printed, as the plugin read it (trimmed), so the buttons' matchers stay as they are:
+
+| URL | Answers with | Replaces |
+|-----|--------------|----------|
+| `/monitor/mode` | `scripts/current-mode.json` | `cmd.exe /c type …\current-mode.json` |
+| `/atem/state` | `scripts/atem/state.json` | `cmd.exe /c type …\atem\state.json` |
+| `/game-mode` | `scripts/game-mode.state` | `cmd.exe /c type …\game-mode.state` |
+| `/audio-follow` | `audio-follow.state` in the `audio-follow-display` worktree, the file the button reads today | `cmd.exe /c type …\audio-follow.state` |
+| `/projector` | `{"projector":"on"}` or `{"projector":"off"}` | `projector-toggle.ps1 check` |
+| `/health` | whether the helper is up, and since when | nothing |
+
+- State files are read on every request, never cached, so a button is as fresh as its poll interval, as before. A missing file answers 404 and the poll fails, as the `type` command did.
+- `/projector` asks one PowerShell that the helper starts once and keeps (`projector-watch.ps1`, the same window search as `projector-toggle.ps1 check`). If it dies it is started again at most once every 30 s; meanwhile the poll fails (503).
+- Install: `powershell -ExecutionPolicy Bypass -File scripts\state-helper\install.ps1` adds one shortcut to your Startup folder (no window, no administrator rights) and starts the helper now. `uninstall.ps1` removes the shortcut and stops it. The launcher (`start-hidden.vbs`) starts the helper again if it stops.
+- Buttons: the twelve poll changes, by script or by hand, and how to go back, are in [docs/state-helper-buttons.md](docs/state-helper-buttons.md). If the helper is not running, those buttons show an alert on every poll and the plugin logs each failure; their press actions still work.
+- Log: `scripts/state-helper/state-helper.log` (gitignored): starts, stops and window-search restarts only.
+- Tests: `node --test tests/state-helper.test.js` from the repo root, on any OS. State files are in a temp folder and the window search is a stub.
+
 ### Utilities
 - `get-mode.ps1` — Returns current mode as JSON
 - `status.bat` / `status.ps1` — Show current monitor status
